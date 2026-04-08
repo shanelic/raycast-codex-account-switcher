@@ -1,0 +1,59 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "codex-account-switcher",
+  "version": "1.0.0",
+  "title": "Codex Account Switcher",
+  "description": "Switch ~/.codex/auth.json profiles without touching Codex sessions",
+  "icon": "icon.png",
+  "author": "shane",
+  "license": "MIT",
+  "categories": [
+    "Developer Tools"
+  ],
+  "commands": [
+    {
+      "name": "manage-profiles",
+      "title": "Manage Codex Profiles",
+      "subtitle": "Codex",
+      "description": "Create, update, and switch ~/.codex/auth.json profiles",
+      "mode": "view"
+    }
+  ],
+  "preferences": [
+    {
+      "name": "codexDirectory",
+      "title": "Codex Directory",
+      "description": "Directory that contains auth.json and sessions",
+      "type": "textfield",
+      "required": false,
+      "default": "~/.codex"
+    },
+    {
+      "name": "profileStoreDirectory",
+      "title": "Profile Store Directory",
+      "description": "Where saved auth.json profiles are stored",
+      "type": "textfield",
+      "required": false,
+      "default": "~/.codex-profile-switcher"
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^1.80.2",
+    "react": "19.0.0"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^1.0.11",
+    "@types/node": "^22.13.10",
+    "@types/react": "19.0.10",
+    "eslint": "^8.57.1",
+    "prettier": "^3.5.3",
+    "typescript": "^5.8.2"
+  },
+  "scripts": {
+    "build": "ray build -e dist -o dist",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "typecheck": "tsc --noEmit"
+  }
+}
