@@ -24,10 +24,15 @@ import {
   switchToProfile,
   updateProfileFromCurrent,
 } from "./lib/codex-profiles";
+import {
+  ProfileUsageSummary,
+  getProfileUsageSummaries,
+} from "./lib/profile-usage";
 
 type ScreenState = {
   profiles: ProfileRecord[];
   currentStatus: CurrentAuthStatus;
+  usageByProfile: Record<string, ProfileUsageSummary>;
 };
 
 const defaultScreenState: ScreenState = {
@@ -35,6 +40,7 @@ const defaultScreenState: ScreenState = {
   currentStatus: {
     authExists: false,
   },
+  usageByProfile: {},
 };
 
 export default function Command() {
@@ -46,11 +52,12 @@ export default function Command() {
     setIsLoading(true);
 
     try {
-      const [profiles, currentStatus] = await Promise.all([
+      const [profiles, currentStatus, usageByProfile] = await Promise.all([
         listProfiles(),
         getCurrentAuthStatus(),
+        getProfileUsageSummaries(),
       ]);
-      setState({ profiles, currentStatus });
+      setState({ profiles, currentStatus, usageByProfile });
     } catch (error) {
       await showFailure(error, "載入 profiles 失敗");
     } finally {
@@ -82,6 +89,9 @@ export default function Command() {
       ? "目前由 extension 管理"
       : "目前未對應到已儲存 profile"
     : "找不到 auth.json";
+  const activeUsage = state.currentStatus.activeProfileId
+    ? state.usageByProfile[state.currentStatus.activeProfileId]
+    : undefined;
 
   return (
     <List
@@ -103,7 +113,7 @@ export default function Command() {
           accessories={buildCurrentAccessories(state.currentStatus)}
           detail={
             <List.Item.Detail
-              markdown={buildCurrentMarkdown(state.currentStatus)}
+              markdown={buildCurrentMarkdown(state.currentStatus, activeUsage)}
               metadata={
                 <List.Item.Detail.Metadata>
                   <List.Item.Detail.Metadata.Label
@@ -113,6 +123,15 @@ export default function Command() {
                   <List.Item.Detail.Metadata.Label
                     title="Profile Store"
                     text={getPaths().storeDir}
+                  />
+                  <List.Item.Detail.Metadata.Separator />
+                  <List.Item.Detail.Metadata.Label
+                    title="Tracked 5H"
+                    text={formatTrackedWindow(activeUsage, "5h")}
+                  />
+                  <List.Item.Detail.Metadata.Label
+                    title="Tracked 24H"
+                    text={formatTrackedWindow(activeUsage, "24h")}
                   />
                 </List.Item.Detail.Metadata>
               }
@@ -138,6 +157,7 @@ export default function Command() {
       <List.Section title={`Profiles (${filteredProfiles.length})`}>
         {filteredProfiles.map((profile) => {
           const isActive = state.currentStatus.activeProfileId === profile.id;
+          const usage = state.usageByProfile[profile.id];
 
           return (
             <List.Item
@@ -149,10 +169,10 @@ export default function Command() {
                   ? { source: Icon.CheckCircle, tintColor: Color.Green }
                   : Icon.Folder
               }
-              accessories={buildProfileAccessories(profile, isActive)}
+              accessories={buildProfileAccessories(profile, usage, isActive)}
               detail={
                 <List.Item.Detail
-                  markdown={buildProfileMarkdown(profile, isActive)}
+                  markdown={buildProfileMarkdown(profile, usage, isActive)}
                   metadata={
                     <List.Item.Detail.Metadata>
                       <List.Item.Detail.Metadata.TagList title="Status">
@@ -176,6 +196,15 @@ export default function Command() {
                       <List.Item.Detail.Metadata.Label
                         title="Fingerprint"
                         text={profile.fingerprint}
+                      />
+                      <List.Item.Detail.Metadata.Separator />
+                      <List.Item.Detail.Metadata.Label
+                        title="Tracked 5H"
+                        text={formatTrackedWindow(usage, "5h")}
+                      />
+                      <List.Item.Detail.Metadata.Label
+                        title="Tracked 24H"
+                        text={formatTrackedWindow(usage, "24h")}
                       />
                       <List.Item.Detail.Metadata.Separator />
                       <List.Item.Detail.Metadata.Label
@@ -464,6 +493,7 @@ function buildCurrentAccessories(
 
 function buildProfileAccessories(
   profile: ProfileRecord,
+  usage: ProfileUsageSummary | undefined,
   isActive: boolean,
 ): List.Item.Accessory[] {
   const accessories: List.Item.Accessory[] = [];
@@ -476,11 +506,23 @@ function buildProfileAccessories(
       icon: { source: Icon.CheckCircle, tintColor: Color.Green },
     });
   }
-  accessories.push({ date: new Date(profile.updatedAt), tooltip: "Updated" });
+  if (usage?.tracked) {
+    accessories.push({
+      text: `5H ${formatCompactTokens(usage.windows["5h"].totalTokens)}`,
+    });
+    accessories.push({
+      text: `24H ${formatCompactTokens(usage.windows["24h"].totalTokens)}`,
+    });
+  } else {
+    accessories.push({ text: "Usage 未追蹤" });
+  }
   return accessories;
 }
 
-function buildCurrentMarkdown(currentStatus: CurrentAuthStatus): string {
+function buildCurrentMarkdown(
+  currentStatus: CurrentAuthStatus,
+  usage: ProfileUsageSummary | undefined,
+): string {
   if (!currentStatus.authExists) {
     return [
       "# Current Auth",
@@ -500,12 +542,17 @@ function buildCurrentMarkdown(currentStatus: CurrentAuthStatus): string {
     `- Fingerprint: ${currentStatus.fingerprint || "-"}`,
     `- Managed Profile: ${currentStatus.activeProfileId || "未對應"}`,
     "",
+    "## Token Usage",
+    "",
+    ...buildUsageMarkdownLines(usage),
+    "",
     "切換 profile 時只會覆蓋 `auth.json`，不會搬動或刪除任何 `sessions` 內容。",
   ].join("\n");
 }
 
 function buildProfileMarkdown(
   profile: ProfileRecord,
+  usage: ProfileUsageSummary | undefined,
   isActive: boolean,
 ): string {
   return [
@@ -516,6 +563,10 @@ function buildProfileMarkdown(
     `- Account ID: ${profile.accountId || "-"}`,
     `- Auth Mode: ${profile.authMode || "-"}`,
     `- Fingerprint: ${profile.fingerprint}`,
+    "",
+    "## Token Usage",
+    "",
+    ...buildUsageMarkdownLines(usage),
     "",
     "這個 profile 只包含 `auth.json` 的備份。切換後，既有 Codex sessions 仍保留在原本的 `~/.codex/sessions`。",
   ].join("\n");
@@ -534,4 +585,67 @@ function formatDate(input: string): string {
     dateStyle: "medium",
     timeStyle: "short",
   }).format(new Date(input));
+}
+
+function buildUsageMarkdownLines(
+  usage: ProfileUsageSummary | undefined,
+): string[] {
+  if (!usage?.tracked) {
+    return [
+      "- 尚未有可歸屬的 usage。",
+      "- 先透過這個 extension 切換一次 profile，之後才會開始追蹤 `5H / 24H`。",
+    ];
+  }
+
+  return [
+    `- 5H: ${formatUsageWindowSummary(usage.windows["5h"])}`,
+    `- 24H: ${formatUsageWindowSummary(usage.windows["24h"])}`,
+    `- Tracking Since: ${usage.trackedSince ? formatDate(usage.trackedSince) : "-"}`,
+    "- 只統計 extension 已追蹤到的切換事件後產生的 token，用量不會回填舊資料。",
+  ];
+}
+
+function formatTrackedWindow(
+  usage: ProfileUsageSummary | undefined,
+  windowKey: "5h" | "24h",
+): string {
+  if (!usage?.tracked) {
+    return "未追蹤";
+  }
+
+  return formatUsageWindowSummary(usage.windows[windowKey]);
+}
+
+function formatUsageWindowSummary(summary: {
+  totalTokens: number;
+  inputTokens: number;
+  cachedInputTokens: number;
+  outputTokens: number;
+  reasoningOutputTokens: number;
+  sessionCount: number;
+}): string {
+  return [
+    `${formatCompactTokens(summary.totalTokens)} total`,
+    `${formatCompactTokens(summary.inputTokens)} in`,
+    `${formatCompactTokens(summary.outputTokens)} out`,
+    `${formatCompactTokens(summary.reasoningOutputTokens)} reasoning`,
+    `${summary.sessionCount} sessions`,
+    `${formatCompactTokens(summary.cachedInputTokens)} cached`,
+  ].join(" / ");
+}
+
+function formatCompactTokens(value: number): string {
+  if (value >= 1_000_000) {
+    return `${trimTrailingZeros((value / 1_000_000).toFixed(value >= 10_000_000 ? 0 : 1))}M`;
+  }
+
+  if (value >= 1_000) {
+    return `${trimTrailingZeros((value / 1_000).toFixed(value >= 10_000 ? 0 : 1))}K`;
+  }
+
+  return `${value}`;
+}
+
+function trimTrailingZeros(input: string): string {
+  return input.replace(/\.0$/, "");
 }
