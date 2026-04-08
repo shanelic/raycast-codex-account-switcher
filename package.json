@@ -4,6 +4,7 @@
   "version": "1.0.0",
   "title": "Codex Account Switcher",
   "description": "Switch ~/.codex/auth.json profiles without touching Codex sessions",
+  "icon": "icon.png",
   "author": "shane",
   "license": "MIT",
   "categories": [
@@ -49,8 +50,9 @@
     "typescript": "^5.8.2"
   },
   "scripts": {
-    "build": "ray build -e dist",
+    "build": "ray build -e dist -o dist",
     "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
     "lint": "ray lint",
     "typecheck": "tsc --noEmit"
   }

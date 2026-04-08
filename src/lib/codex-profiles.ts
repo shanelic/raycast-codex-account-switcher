@@ -64,7 +64,9 @@ const STATE_FILENAME = "state.json";
 export function getPaths(): Paths {
   const preferences = getPreferenceValues<ExtensionPreferences>();
   const codexDir = expandHome(preferences.codexDirectory || "~/.codex");
-  const storeDir = expandHome(preferences.profileStoreDirectory || "~/.codex-profile-switcher");
+  const storeDir = expandHome(
+    preferences.profileStoreDirectory || "~/.codex-profile-switcher",
+  );
 
   return {
     codexDir,
@@ -76,7 +78,9 @@ export function getPaths(): Paths {
   };
 }
 
-export async function listProfiles(paths = getPaths()): Promise<ProfileRecord[]> {
+export async function listProfiles(
+  paths = getPaths(),
+): Promise<ProfileRecord[]> {
   await ensureStore(paths);
   const metadata = await readJsonFile<ProfileRecord[]>(paths.metadataPath, []);
 
@@ -85,7 +89,9 @@ export async function listProfiles(paths = getPaths()): Promise<ProfileRecord[]>
     .sort((left, right) => right.updatedAt.localeCompare(left.updatedAt));
 }
 
-export async function getCurrentAuthStatus(paths = getPaths()): Promise<CurrentAuthStatus> {
+export async function getCurrentAuthStatus(
+  paths = getPaths(),
+): Promise<CurrentAuthStatus> {
   const currentAuth = await readCurrentAuth(paths);
   if (!currentAuth) {
     return { authExists: false };
@@ -99,14 +105,20 @@ export async function getCurrentAuthStatus(paths = getPaths()): Promise<CurrentA
   let activeProfileId: string | undefined;
   if (
     state.activeProfileId &&
-    ((state.accountId && identity.accountId && state.accountId === identity.accountId) ||
+    ((state.accountId &&
+      identity.accountId &&
+      state.accountId === identity.accountId) ||
       (state.fingerprint && state.fingerprint === fingerprint))
   ) {
-    activeProfileId = profiles.find((profile) => profile.id === state.activeProfileId)?.id;
+    activeProfileId = profiles.find(
+      (profile) => profile.id === state.activeProfileId,
+    )?.id;
   }
 
   if (!activeProfileId) {
-    activeProfileId = profiles.find((profile) => profile.fingerprint === fingerprint)?.id;
+    activeProfileId = profiles.find(
+      (profile) => profile.fingerprint === fingerprint,
+    )?.id;
   }
 
   return {
@@ -119,13 +131,26 @@ export async function getCurrentAuthStatus(paths = getPaths()): Promise<CurrentA
   };
 }
 
-export async function createProfileFromCurrent(name: string, paths = getPaths()): Promise<ProfileRecord> {
+export async function createProfileFromCurrent(
+  name: string,
+  paths = getPaths(),
+): Promise<ProfileRecord> {
   const currentAuth = await requireCurrentAuth(paths);
   const now = new Date().toISOString();
-  const profile: ProfileRecord = buildProfileRecord(makeProfileId(name), name.trim(), currentAuth, now, now);
+  const profile: ProfileRecord = buildProfileRecord(
+    makeProfileId(name),
+    name.trim(),
+    currentAuth,
+    now,
+    now,
+  );
 
   await ensureStore(paths);
-  await writeJsonFile(getProfileAuthPath(paths, profile.id), currentAuth, 0o600);
+  await writeJsonFile(
+    getProfileAuthPath(paths, profile.id),
+    currentAuth,
+    0o600,
+  );
   const profiles = await listProfiles(paths);
   profiles.push(profile);
   await writeJsonFile(paths.metadataPath, sortProfiles(profiles));
@@ -133,7 +158,10 @@ export async function createProfileFromCurrent(name: string, paths = getPaths())
   return profile;
 }
 
-export async function updateProfileFromCurrent(profileId: string, paths = getPaths()): Promise<ProfileRecord> {
+export async function updateProfileFromCurrent(
+  profileId: string,
+  paths = getPaths(),
+): Promise<ProfileRecord> {
   const currentAuth = await requireCurrentAuth(paths);
   const profiles = await listProfiles(paths);
   const existing = profiles.find((profile) => profile.id === profileId);
@@ -141,8 +169,16 @@ export async function updateProfileFromCurrent(profileId: string, paths = getPat
     throw new Error("找不到指定的 profile。");
   }
 
-  const updated = buildProfileRecord(profileId, existing.name, currentAuth, existing.createdAt, new Date().toISOString());
-  const nextProfiles = profiles.map((profile) => (profile.id === profileId ? updated : profile));
+  const updated = buildProfileRecord(
+    profileId,
+    existing.name,
+    currentAuth,
+    existing.createdAt,
+    new Date().toISOString(),
+  );
+  const nextProfiles = profiles.map((profile) =>
+    profile.id === profileId ? updated : profile,
+  );
 
   await writeJsonFile(getProfileAuthPath(paths, profileId), currentAuth, 0o600);
   await writeJsonFile(paths.metadataPath, sortProfiles(nextProfiles));
@@ -150,7 +186,11 @@ export async function updateProfileFromCurrent(profileId: string, paths = getPat
   return updated;
 }
 
-export async function renameProfile(profileId: string, name: string, paths = getPaths()): Promise<ProfileRecord> {
+export async function renameProfile(
+  profileId: string,
+  name: string,
+  paths = getPaths(),
+): Promise<ProfileRecord> {
   const profiles = await listProfiles(paths);
   const existing = profiles.find((profile) => profile.id === profileId);
   if (!existing) {
@@ -165,13 +205,18 @@ export async function renameProfile(profileId: string, name: string, paths = get
 
   await writeJsonFile(
     paths.metadataPath,
-    sortProfiles(profiles.map((profile) => (profile.id === profileId ? updated : profile))),
+    sortProfiles(
+      profiles.map((profile) => (profile.id === profileId ? updated : profile)),
+    ),
   );
 
   return updated;
 }
 
-export async function deleteProfile(profileId: string, paths = getPaths()): Promise<void> {
+export async function deleteProfile(
+  profileId: string,
+  paths = getPaths(),
+): Promise<void> {
   const profiles = await listProfiles(paths);
   const nextProfiles = profiles.filter((profile) => profile.id !== profileId);
 
@@ -184,7 +229,10 @@ export async function deleteProfile(profileId: string, paths = getPaths()): Prom
   }
 }
 
-export async function switchToProfile(profileId: string, paths = getPaths()): Promise<ProfileRecord> {
+export async function switchToProfile(
+  profileId: string,
+  paths = getPaths(),
+): Promise<ProfileRecord> {
   const profiles = await listProfiles(paths);
   const target = profiles.find((profile) => profile.id === profileId);
   if (!target) {
@@ -193,7 +241,10 @@ export async function switchToProfile(profileId: string, paths = getPaths()): Pr
 
   await syncManagedCurrentProfile(paths);
 
-  const targetAuth = await readJsonFile<AuthFile | null>(getProfileAuthPath(paths, profileId), null);
+  const targetAuth = await readJsonFile<AuthFile | null>(
+    getProfileAuthPath(paths, profileId),
+    null,
+  );
   if (!targetAuth) {
     throw new Error("這個 profile 的 auth.json 備份不存在。");
   }
@@ -209,7 +260,10 @@ export async function switchToProfile(profileId: string, paths = getPaths()): Pr
   return target;
 }
 
-export async function getProfile(profileId: string, paths = getPaths()): Promise<ProfileRecord | undefined> {
+export async function getProfile(
+  profileId: string,
+  paths = getPaths(),
+): Promise<ProfileRecord | undefined> {
   const profiles = await listProfiles(paths);
   return profiles.find((profile) => profile.id === profileId);
 }
@@ -255,7 +309,9 @@ async function syncManagedCurrentProfile(paths: Paths): Promise<void> {
   }
 
   const profiles = await listProfiles(paths);
-  const activeProfile = profiles.find((profile) => profile.id === state.activeProfileId);
+  const activeProfile = profiles.find(
+    (profile) => profile.id === state.activeProfileId,
+  );
   if (!activeProfile) {
     return;
   }
@@ -263,7 +319,9 @@ async function syncManagedCurrentProfile(paths: Paths): Promise<void> {
   const currentIdentity = getIdentity(currentAuth);
   const currentFingerprint = fingerprintAuth(currentAuth);
   const isSameManagedProfile =
-    (state.accountId && currentIdentity.accountId && state.accountId === currentIdentity.accountId) ||
+    (state.accountId &&
+      currentIdentity.accountId &&
+      state.accountId === currentIdentity.accountId) ||
     (state.fingerprint && state.fingerprint === currentFingerprint);
 
   if (!isSameManagedProfile) {
@@ -278,10 +336,18 @@ async function syncManagedCurrentProfile(paths: Paths): Promise<void> {
     new Date().toISOString(),
   );
 
-  await writeJsonFile(getProfileAuthPath(paths, activeProfile.id), currentAuth, 0o600);
+  await writeJsonFile(
+    getProfileAuthPath(paths, activeProfile.id),
+    currentAuth,
+    0o600,
+  );
   await writeJsonFile(
     paths.metadataPath,
-    sortProfiles(profiles.map((profile) => (profile.id === activeProfile.id ? updatedProfile : profile))),
+    sortProfiles(
+      profiles.map((profile) =>
+        profile.id === activeProfile.id ? updatedProfile : profile,
+      ),
+    ),
   );
 }
 
@@ -312,7 +378,9 @@ function getIdentity(auth: AuthFile): { accountId?: string; email?: string } {
 
   return {
     accountId,
-    email: readString(idTokenPayload?.email) || readString(idTokenPayload?.preferred_username),
+    email:
+      readString(idTokenPayload?.email) ||
+      readString(idTokenPayload?.preferred_username),
   };
 }
 
@@ -343,7 +411,10 @@ function readString(value: unknown): string | undefined {
 }
 
 function fingerprintAuth(auth: AuthFile): string {
-  return createHash("sha256").update(stableStringify(auth)).digest("hex").slice(0, 12);
+  return createHash("sha256")
+    .update(stableStringify(auth))
+    .digest("hex")
+    .slice(0, 12);
 }
 
 function stableStringify(value: unknown): string {
@@ -383,7 +454,9 @@ function getProfileAuthPath(paths: Paths, profileId: string): string {
 }
 
 function sortProfiles(profiles: ProfileRecord[]): ProfileRecord[] {
-  return [...profiles].sort((left, right) => right.updatedAt.localeCompare(left.updatedAt));
+  return [...profiles].sort((left, right) =>
+    right.updatedAt.localeCompare(left.updatedAt),
+  );
 }
 
 async function readJsonFile<T>(filePath: string, fallback: T): Promise<T> {
@@ -399,7 +472,11 @@ async function readJsonFile<T>(filePath: string, fallback: T): Promise<T> {
   }
 }
 
-async function writeJsonFile(filePath: string, value: unknown, mode = 0o644): Promise<void> {
+async function writeJsonFile(
+  filePath: string,
+  value: unknown,
+  mode = 0o644,
+): Promise<void> {
   await fs.mkdir(path.dirname(filePath), { recursive: true });
   const content = `${JSON.stringify(value, null, 2)}\n`;
 

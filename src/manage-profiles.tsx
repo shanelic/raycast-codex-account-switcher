@@ -46,7 +46,10 @@ export default function Command() {
     setIsLoading(true);
 
     try {
-      const [profiles, currentStatus] = await Promise.all([listProfiles(), getCurrentAuthStatus()]);
+      const [profiles, currentStatus] = await Promise.all([
+        listProfiles(),
+        getCurrentAuthStatus(),
+      ]);
       setState({ profiles, currentStatus });
     } catch (error) {
       await showFailure(error, "載入 profiles 失敗");
@@ -70,7 +73,10 @@ export default function Command() {
       .some((value) => value!.toLowerCase().includes(keyword));
   });
 
-  const currentTitle = state.currentStatus.email || state.currentStatus.accountId || "目前 auth.json";
+  const currentTitle =
+    state.currentStatus.email ||
+    state.currentStatus.accountId ||
+    "目前 auth.json";
   const currentSubtitle = state.currentStatus.authExists
     ? state.currentStatus.activeProfileId
       ? "目前由 extension 管理"
@@ -89,15 +95,25 @@ export default function Command() {
         <List.Item
           title={currentTitle}
           subtitle={currentSubtitle}
-          icon={state.currentStatus.authExists ? Icon.PersonCircle : Icon.ExclamationMark}
+          icon={
+            state.currentStatus.authExists
+              ? Icon.PersonCircle
+              : Icon.ExclamationMark
+          }
           accessories={buildCurrentAccessories(state.currentStatus)}
           detail={
             <List.Item.Detail
               markdown={buildCurrentMarkdown(state.currentStatus)}
               metadata={
                 <List.Item.Detail.Metadata>
-                  <List.Item.Detail.Metadata.Label title="Codex Directory" text={getPaths().codexDir} />
-                  <List.Item.Detail.Metadata.Label title="Profile Store" text={getPaths().storeDir} />
+                  <List.Item.Detail.Metadata.Label
+                    title="Codex Directory"
+                    text={getPaths().codexDir}
+                  />
+                  <List.Item.Detail.Metadata.Label
+                    title="Profile Store"
+                    text={getPaths().storeDir}
+                  />
                 </List.Item.Detail.Metadata>
               }
             />
@@ -109,7 +125,11 @@ export default function Command() {
                 icon={Icon.Plus}
                 target={<CreateProfileForm onSaved={reload} />}
               />
-              <Action title="重新整理" icon={Icon.ArrowClockwise} onAction={reload} />
+              <Action
+                title="重新整理"
+                icon={Icon.ArrowClockwise}
+                onAction={reload}
+              />
             </ActionPanel>
           }
         />
@@ -124,7 +144,11 @@ export default function Command() {
               key={profile.id}
               title={profile.name}
               subtitle={profile.email || profile.accountId || profile.authMode}
-              icon={isActive ? { source: Icon.CheckCircle, tintColor: Color.Green } : Icon.Folder}
+              icon={
+                isActive
+                  ? { source: Icon.CheckCircle, tintColor: Color.Green }
+                  : Icon.Folder
+              }
               accessories={buildProfileAccessories(profile, isActive)}
               detail={
                 <List.Item.Detail
@@ -137,13 +161,31 @@ export default function Command() {
                           color={isActive ? Color.Green : Color.SecondaryText}
                         />
                       </List.Item.Detail.Metadata.TagList>
-                      <List.Item.Detail.Metadata.Label title="Account ID" text={profile.accountId || "-"} />
-                      <List.Item.Detail.Metadata.Label title="Email" text={profile.email || "-"} />
-                      <List.Item.Detail.Metadata.Label title="Auth Mode" text={profile.authMode || "-"} />
-                      <List.Item.Detail.Metadata.Label title="Fingerprint" text={profile.fingerprint} />
+                      <List.Item.Detail.Metadata.Label
+                        title="Account ID"
+                        text={profile.accountId || "-"}
+                      />
+                      <List.Item.Detail.Metadata.Label
+                        title="Email"
+                        text={profile.email || "-"}
+                      />
+                      <List.Item.Detail.Metadata.Label
+                        title="Auth Mode"
+                        text={profile.authMode || "-"}
+                      />
+                      <List.Item.Detail.Metadata.Label
+                        title="Fingerprint"
+                        text={profile.fingerprint}
+                      />
                       <List.Item.Detail.Metadata.Separator />
-                      <List.Item.Detail.Metadata.Label title="Updated" text={formatDate(profile.updatedAt)} />
-                      <List.Item.Detail.Metadata.Label title="Created" text={formatDate(profile.createdAt)} />
+                      <List.Item.Detail.Metadata.Label
+                        title="Updated"
+                        text={formatDate(profile.updatedAt)}
+                      />
+                      <List.Item.Detail.Metadata.Label
+                        title="Created"
+                        text={formatDate(profile.createdAt)}
+                      />
                     </List.Item.Detail.Metadata>
                   }
                 />
@@ -171,7 +213,9 @@ export default function Command() {
                     title="重新命名 Profile"
                     icon={Icon.Pencil}
                     shortcut={{ modifiers: ["cmd"], key: "r" }}
-                    target={<RenameProfileForm profile={profile} onSaved={reload} />}
+                    target={
+                      <RenameProfileForm profile={profile} onSaved={reload} />
+                    }
                   />
                   <Action
                     title="刪除 Profile"
@@ -180,7 +224,11 @@ export default function Command() {
                     shortcut={{ modifiers: ["ctrl"], key: "x" }}
                     onAction={() => handleDelete(profile, reload)}
                   />
-                  <Action title="重新整理" icon={Icon.ArrowClockwise} onAction={reload} />
+                  <Action
+                    title="重新整理"
+                    icon={Icon.ArrowClockwise}
+                    onAction={reload}
+                  />
                 </ActionPanel>
               }
             />
@@ -249,7 +297,10 @@ function CreateProfileForm(props: { onSaved: () => Promise<void> }) {
   );
 }
 
-function RenameProfileForm(props: { profile: ProfileRecord; onSaved: () => Promise<void> }) {
+function RenameProfileForm(props: {
+  profile: ProfileRecord;
+  onSaved: () => Promise<void>;
+}) {
   const { pop } = useNavigation();
   const [nameError, setNameError] = useState<string | undefined>();
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -302,7 +353,10 @@ function RenameProfileForm(props: { profile: ProfileRecord; onSaved: () => Promi
   );
 }
 
-async function handleSwitch(profile: ProfileRecord, reload: () => Promise<void>) {
+async function handleSwitch(
+  profile: ProfileRecord,
+  reload: () => Promise<void>,
+) {
   const confirmed = await confirmAlert({
     title: `切換到 ${profile.name}`,
     message: "這會覆蓋 ~/.codex/auth.json，但不會動到 ~/.codex/sessions。",
@@ -328,7 +382,10 @@ async function handleSwitch(profile: ProfileRecord, reload: () => Promise<void>)
   }
 }
 
-async function handleUpdate(profile: ProfileRecord, reload: () => Promise<void>) {
+async function handleUpdate(
+  profile: ProfileRecord,
+  reload: () => Promise<void>,
+) {
   const confirmed = await confirmAlert({
     title: `覆寫 ${profile.name}`,
     message: "這會用目前的 ~/.codex/auth.json 取代已儲存的 profile 內容。",
@@ -354,10 +411,14 @@ async function handleUpdate(profile: ProfileRecord, reload: () => Promise<void>)
   }
 }
 
-async function handleDelete(profile: ProfileRecord, reload: () => Promise<void>) {
+async function handleDelete(
+  profile: ProfileRecord,
+  reload: () => Promise<void>,
+) {
   const confirmed = await confirmAlert({
     title: `刪除 ${profile.name}`,
-    message: "只會刪除儲存的 profile 備份，不會刪掉目前 ~/.codex/auth.json 或任何 sessions。",
+    message:
+      "只會刪除儲存的 profile 備份，不會刪掉目前 ~/.codex/auth.json 或任何 sessions。",
     primaryAction: {
       title: "刪除",
       style: Alert.ActionStyle.Destructive,
@@ -380,7 +441,9 @@ async function handleDelete(profile: ProfileRecord, reload: () => Promise<void>)
   }
 }
 
-function buildCurrentAccessories(currentStatus: CurrentAuthStatus): List.Item.Accessory[] {
+function buildCurrentAccessories(
+  currentStatus: CurrentAuthStatus,
+): List.Item.Accessory[] {
   if (!currentStatus.authExists) {
     return [{ text: "Missing" }];
   }
@@ -390,19 +453,28 @@ function buildCurrentAccessories(currentStatus: CurrentAuthStatus): List.Item.Ac
     accessories.push({ tag: currentStatus.authMode });
   }
   if (currentStatus.activeProfileId) {
-    accessories.push({ icon: { source: Icon.CheckCircle, tintColor: Color.Green }, tooltip: "Managed profile" });
+    accessories.push({
+      icon: { source: Icon.CheckCircle, tintColor: Color.Green },
+      tooltip: "Managed profile",
+    });
   }
 
   return accessories;
 }
 
-function buildProfileAccessories(profile: ProfileRecord, isActive: boolean): List.Item.Accessory[] {
+function buildProfileAccessories(
+  profile: ProfileRecord,
+  isActive: boolean,
+): List.Item.Accessory[] {
   const accessories: List.Item.Accessory[] = [];
   if (profile.authMode) {
     accessories.push({ tag: profile.authMode });
   }
   if (isActive) {
-    accessories.push({ text: "Active", icon: { source: Icon.CheckCircle, tintColor: Color.Green } });
+    accessories.push({
+      text: "Active",
+      icon: { source: Icon.CheckCircle, tintColor: Color.Green },
+    });
   }
   accessories.push({ date: new Date(profile.updatedAt), tooltip: "Updated" });
   return accessories;
@@ -432,7 +504,10 @@ function buildCurrentMarkdown(currentStatus: CurrentAuthStatus): string {
   ].join("\n");
 }
 
-function buildProfileMarkdown(profile: ProfileRecord, isActive: boolean): string {
+function buildProfileMarkdown(
+  profile: ProfileRecord,
+  isActive: boolean,
+): string {
   return [
     `# ${profile.name}`,
     "",
