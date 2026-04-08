@@ -56,10 +56,12 @@ type Paths = {
   profilesDir: string;
   metadataPath: string;
   statePath: string;
+  switchEventsPath: string;
 };
 
 const METADATA_FILENAME = "profiles.json";
 const STATE_FILENAME = "state.json";
+const SWITCH_EVENTS_FILENAME = "switch-events.jsonl";
 
 export function getPaths(): Paths {
   const preferences = getPreferenceValues<ExtensionPreferences>();
@@ -75,6 +77,7 @@ export function getPaths(): Paths {
     profilesDir: path.join(storeDir, "profiles"),
     metadataPath: path.join(storeDir, METADATA_FILENAME),
     statePath: path.join(storeDir, STATE_FILENAME),
+    switchEventsPath: path.join(storeDir, SWITCH_EVENTS_FILENAME),
   };
 }
 
@@ -250,11 +253,18 @@ export async function switchToProfile(
   }
 
   await writeJsonFile(paths.authPath, targetAuth, 0o600);
+  const switchedAt = new Date().toISOString();
   await writeJsonFile(paths.statePath, {
     activeProfileId: target.id,
     accountId: target.accountId,
     fingerprint: target.fingerprint,
-    switchedAt: new Date().toISOString(),
+    switchedAt,
+  });
+  await appendSwitchEvent(paths, {
+    profileId: target.id,
+    accountId: target.accountId,
+    fingerprint: target.fingerprint,
+    switchedAt,
   });
 
   return target;
@@ -349,6 +359,21 @@ async function syncManagedCurrentProfile(paths: Paths): Promise<void> {
       ),
     ),
   );
+}
+
+async function appendSwitchEvent(
+  paths: Paths,
+  event: {
+    profileId: string;
+    accountId?: string;
+    fingerprint?: string;
+    switchedAt: string;
+  },
+): Promise<void> {
+  await fs.mkdir(path.dirname(paths.switchEventsPath), { recursive: true });
+  await fs.appendFile(paths.switchEventsPath, `${JSON.stringify(event)}\n`, {
+    mode: 0o644,
+  });
 }
 
 function buildProfileRecord(
